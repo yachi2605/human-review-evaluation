@@ -5,3 +5,9 @@ requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
 ]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.7.0",
+]
