@@ -2,11 +2,13 @@
 Seeds 100–199 exclude exploratory seed 42. Each seed is one paired experiment.
 The intervals measure simulation uncertainty in means under fixed assumptions.
 """
+
 import csv
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean, stdev
-from review_budget import sample, calibrate, evaluate
+
+from review_budget import calibrate, evaluate, sample
 
 OUT = Path("report") / "validation"
 SEEDS = range(100, 200)
@@ -34,11 +36,19 @@ def run():
                     assert r["net_prevented"] == r["fixed"] - r["introduced"]
                     if perfect:
                         assert r["introduced"] == 0 and r["fixed"] == r["errors_found"]
-                    case = ("shift" if shift else "baseline",
-                            "perfect" if perfect else "imperfect", r["reviews"])
+                    case = (
+                        "shift" if shift else "baseline",
+                        "perfect" if perfect else "imperfect",
+                        r["reviews"],
+                    )
                     name = r["strategy"]
-                    record = dict(seed=seed, scenario=case[0], reviewer=case[1],
-                                  no_review_cost=before, **r)
+                    record = dict(
+                        seed=seed,
+                        scenario=case[0],
+                        reviewer=case[1],
+                        no_review_cost=before,
+                        **r,
+                    )
                     rows.append(record)
                     groups[case + (name,)].append(record)
                     pairs[case, seed][name] = r["total_cost"]
@@ -47,9 +57,21 @@ def run():
     summary = []
     for (scenario, reviewer, reviews, strategy), group in sorted(groups.items()):
         assert len({x["seed"] for x in group}) == 100
-        stats = dict(scenario=scenario, reviewer=reviewer, reviews=reviews, strategy=strategy)
-        for metric in ("total_cost", "net_prevented", "errors_left", "fixed",
-                       "introduced", "errors_found", "no_review_cost"):
+        stats = {
+            "scenario": scenario,
+            "reviewer": reviewer,
+            "reviews": reviews,
+            "strategy": strategy,
+        }
+        for metric in (
+            "total_cost",
+            "net_prevented",
+            "errors_left",
+            "fixed",
+            "introduced",
+            "errors_found",
+            "no_review_cost",
+        ):
             stats["mean_" + metric] = round(mean(x[metric] for x in group), 3)
         summary.append(stats)
 
@@ -61,15 +83,26 @@ def run():
         differences = [x["combined"] - x["impact"] for x in costs]
         avg = mean(differences)
         # Two-sided Student t critical value for 99 degrees of freedom.
-        margin = 1.984217 * stdev(differences) / len(differences)**0.5
+        margin = 1.984217 * stdev(differences) / len(differences) ** 0.5
         wins = sum(d < 0 for d in differences)
         ties = differences.count(0)
-        contrasts.append(dict(scenario=case[0], reviewer=case[1], reviews=case[2],
-                              mean_difference=round(avg, 3), low95=round(avg-margin, 3),
-                              high95=round(avg+margin, 3), combined_wins=wins,
-                              ties=ties, impact_wins=100-wins-ties))
-        print(f"{case[0]:9} {case[1]:10} {case[2]:5} {avg:8.2f} "
-              f"[{avg-margin:7.2f}, {avg+margin:7.2f}]   {wins}/100")
+        contrasts.append(
+            {
+                "scenario": case[0],
+                "reviewer": case[1],
+                "reviews": case[2],
+                "mean_difference": round(avg, 3),
+                "low95": round(avg - margin, 3),
+                "high95": round(avg + margin, 3),
+                "combined_wins": wins,
+                "ties": ties,
+                "impact_wins": 100 - wins - ties,
+            }
+        )
+        print(
+            f"{case[0]:9} {case[1]:10} {case[2]:5} {avg:8.2f} "
+            f"[{avg - margin:7.2f}, {avg + margin:7.2f}]   {wins}/100"
+        )
     OUT.mkdir(parents=True, exist_ok=True)
     save("runs.csv", rows)
     save("summary.csv", summary)
